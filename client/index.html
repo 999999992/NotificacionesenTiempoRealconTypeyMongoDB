@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notificaciones en tiempo real</title>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f9;
+      color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 30px;
+    }
+    h1 { color: #444; }
+    form {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+      width: 300px;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: #00796b;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    button:hover { background: #005b4f; }
+    #notificaciones {
+      width: 80%;
+      max-width: 600px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      padding: 20px;
+    }
+    .msg {
+      background: #e0f7fa;
+      border-left: 5px solid #00796b;
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 4px;
+      animation: aparecer 0.3s ease-in-out;
+    }
+    @keyframes aparecer {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <h1>Notificaciones en tiempo real</h1>
+
+  <form id="registroForm">
+    <h3>Registrar nuevo usuario</h3>
+    <input type="text" id="username" placeholder="Nombre de usuario" required />
+    <input type="email" id="email" placeholder="Correo electrónico" required />
+    <input type="password" id="password" placeholder="Contraseña" required />
+    <button type="submit">Registrar</button>
+  </form>
+
+  <div id="notificaciones">
+    <p><em>Esperando notificaciones del servidor...</em></p>
+  </div>
+
+  <script>
+    const socket = io("http://localhost:3000");
+    const contenedor = document.getElementById("notificaciones");
+    const form = document.getElementById("registroForm");
+
+    function mostrarNotificacion(texto) {
+      const div = document.createElement("div");
+      div.classList.add("msg");
+      div.innerHTML = `<strong>${new Date().toLocaleTimeString()}:</strong> ${texto}`;
+      contenedor.prepend(div);
+    }
+
+    socket.on("connect", () => {
+      mostrarNotificacion(`Conectado al servidor con ID: ${socket.id}`);
+    });
+
+    socket.on("user_registered", (user) => {
+      mostrarNotificacion(`Nuevo usuario registrado: ${user.username} (${user.email})`);
+    });
+
+    socket.on("user_logged_in", (user) => {
+      mostrarNotificacion(`Usuario inició sesión: ${user.username}`);
+    });
+
+    socket.on("user_updated", (user) => {
+      mostrarNotificacion(`Usuario actualizado: ${user.username}`);
+    });
+
+    socket.on("user_deleted", (user) => {
+      mostrarNotificacion(`Usuario eliminado: ${user.username}`);
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value;
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      try {
+        const res = await fetch("http://localhost:3000/api/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, email, password }),
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+          mostrarNotificacion(`Usuario creado: ${data.user.username}`);
+          form.reset();
+        } else {
+          mostrarNotificacion(`Error: ${data.error || data.errors?.join(", ")}`);
+        }
+      } catch (err) {
+        mostrarNotificacion("Error al conectar con el servidor.");
+      }
+    });
+  </script>
+</body>
+</html>
